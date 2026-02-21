@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <title>E-Sayriks İmza Sistemi</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <h1>E‑Sayriks Dijital İmza Sistemi</h1>
+    <p>Dosya yükleyerek imzalama ve doğrulama işlemlerini test edebilirsiniz.</p>
+
+    <div class="form-box">
+      <h2>Dosya İmzala</h2>
+      <form action="sign.php" method="post" enctype="multipart/form-data">
+        <input type="file" name="document" required>
+        <button type="submit">İmzala</button>
+      </form>
+    </div>
+
+    <div class="form-box">
+      <h2>İmza Doğrula</h2>
+      <form action="verify.php" method="post" enctype="multipart/form-data">
+        <input type="file" name="document" required>
+        <button type="submit">Doğrula</button>
+      </form>
+    </div>
+  </div>
+</body>
+</html>

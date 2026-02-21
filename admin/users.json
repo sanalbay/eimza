@@ -1,0 +1,5 @@
+{
+  "ali": {"password": "$2y$10$abc...", "role": "user"},
+  "ayse": {"password": "$2y$10$xyz...", "role": "user"},
+  "admin": {"password": "$2y$10$123...", "role": "admin"}
+}

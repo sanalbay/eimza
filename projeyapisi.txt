@@ -1,0 +1,56 @@
+e-sayriks/
+│
+├── index.html        # Ana arayüz
+├── style.css         # Görsel tasarım
+├── sign.php          # Dosya imzalama
+├── verify.php        # İmza doğrulama
+├── certs/            # Sertifikalar (server.crt)
+├── private/          # Özel anahtarlar (server.key)
+└── logs/             # İmzalanan dosyalar ve loglar
+
+Genel Mimari
+1. 	Kullanıcı Girişi (Login System)
+• 	Her kullanıcı kendi hesabıyla giriş yapar.
+• 	Kullanıcıya özel klasör () oluşturulur.
+• 	Kullanıcı sadece kendi dosyalarını görür.
+2. 	Admin Yetkilisi
+• 	Admin paneli olur.
+• 	Admin, kullanıcıları yönetir (ekle/sil).
+• 	Klasör yapısını ve şifreleme mantığını belirler (ör. AES anahtarı, hash algoritması).
+• 	Admin tüm dosyalara erişebilir.
+3. 	Şifreleme Mantığı
+• 	Dosya imzaları AES‑256 ile şifrelenir.
+• 	Her kullanıcıya özel şifre anahtarı olabilir.
+• 	Admin bu anahtarları tanımlar ve yönetir.
+4. 	Klasör Yapısı
+e-sayriks/
+├── users/
+│   ├── ali/
+│   │   ├── logs/
+│   │   └── files/
+│   ├── ayse/
+│   │   ├── logs/
+│   │   └── files/
+├── admin/
+│   └── settings.php
+├── login.php
+├── register.php
+├── dashboard.php
+└── verify.php
+
+e-sayriks/
+│
+├── index.html          # Ana giriş sayfası
+├── style.css           # Arayüz tasarımı
+├── login.php           # Kullanıcı giriş
+├── register.php        # Kullanıcı kayıt
+├── dashboard.php       # Kullanıcı paneli
+├── sign.php            # Dosya imzalama
+├── verify.php          # İmza doğrulama
+├── logout.php          # Çıkış
+├── admin/
+│   ├── settings.php    # Admin paneli
+│   └── users.json      # Kullanıcı veritabanı (örnek)
+├── certs/              # Sertifikalar (server.crt)
+├── private/            # Özel anahtarlar (server.key)
+└── logs/               # Kullanıcı logları ve imzalar

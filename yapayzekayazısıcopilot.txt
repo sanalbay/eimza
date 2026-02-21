@@ -1,0 +1,193 @@
+Çok kapsamlı bir proje tanımı yaptın 👌. Senin istediğin yapı aslında bir tam kapsamlı e‑imza portalı: sertifika üretme, evrak imzalama, doğrulama, arşivleme, kullanıcı ve admin yetkileri, veritabanı entegrasyonu, yedekleme/geri alma, raporlama. Bunu WampServer üzerinde PHP + MySQL + Apache ile çalışacak şekilde tasarlayabiliriz.
+Aşağıda sana öneriler, proje yapısı, örnek prompt, dosya yapısı ve kod örnekleri veriyorum:
+
+🔎 Öneriler
+- Çoklu Sertifika Desteği: Hem şirket (SAYRİKS) hem şahıs (Ünal Yürekli) için ayrı sertifikalar üretilebilir.
+- Port Yönetimi:
+- localhost:8080 → sertifikasız test ortamı
+- sayrikseimza.local:443 → SSL sertifikalı ortam
+- Veritabanı: Kullanıcılar, sertifikalar, imzalanan dosyalar, loglar, arşivler için tablolar.
+- Admin Paneli: Kullanıcı yönetimi, sertifika üretimi, şifreleme algoritması seçimi, yedekleme/geri alma.
+- Kullanıcı Paneli: Dosya yükleme, imzalama, doğrulama, kendi arşivini görme.
+- Yedekleme/Geri Alma: Veritabanı dump (.sql) + dosya arşivleri (.zip).
+- Analiz/Raporlama: İmzalanan dosya sayısı, kullanıcı bazlı istatistikler, günlük/aylık raporlar.
+
+🔎 Prompt (Proje Tanımı)
+“PHP + MySQL tabanlı bir e‑imza portalı oluştur. Kullanıcılar giriş yaparak kendi dosyalarını imzalayabilsin, doğrulayabilsin, arşivleyebilsin. Admin paneli olsun, admin sertifika üretimi, kullanıcı yönetimi, yedekleme/geri alma, raporlama yapabilsin. Sistem WampServer üzerinde çalışacak, veritabanı adı sayrikseimza, kullanıcı webadmin, şifre 12345. Sertifikasız 8080 port ve SSL sertifikalı 443 port desteklenecek. Proje yapısı, PHP, CSS, JSON, SQL dosyaları ve README/TODO dokümanları oluşturulsun.”
+
+
+📂 Proje Yapısı
+C:\wamp64\www\projeler\sayrikseimza
+│
+├── index.php              # Ana giriş sayfası
+├── login.php              # Kullanıcı giriş
+├── register.php           # Kullanıcı kayıt
+├── dashboard.php          # Kullanıcı paneli
+├── sign.php               # Dosya imzalama
+├── verify.php             # İmza doğrulama
+├── logout.php             # Çıkış
+├── admin/
+│   ├── settings.php       # Admin paneli
+│   ├── backup.php         # Yedekleme
+│   ├── restore.php        # Geri alma
+│   └── reports.php        # Raporlama
+├── certs/                 # Sertifikalar
+├── private/               # Özel anahtarlar
+├── logs/                  # İmzalar ve loglar
+├── assets/
+│   ├── style.css          # CSS
+│   └── script.js          # JS
+├── config.json            # Sistem ayarları
+├── database.sql           # Veritabanı şeması
+├── README.md              # Kullanım kılavuzu
+└── TODO.md                # Yapılacaklar listesi
+
+
+
+🔎 Veritabanı (database.sql)
+CREATE DATABASE sayrikseimza;
+USE sayrikseimza;
+
+CREATE TABLE users (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  username VARCHAR(50) UNIQUE,
+  password VARCHAR(255),
+  role ENUM('user','admin') DEFAULT 'user'
+);
+
+CREATE TABLE certificates (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT,
+  cert_name VARCHAR(100),
+  cert_path VARCHAR(255),
+  valid_from DATE,
+  valid_to DATE,
+  FOREIGN KEY (user_id) REFERENCES users(id)
+);
+
+CREATE TABLE documents (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT,
+  filename VARCHAR(255),
+  hash VARCHAR(64),
+  signed_at DATETIME,
+  archive_path VARCHAR(255),
+  FOREIGN KEY (user_id) REFERENCES users(id)
+);
+
+CREATE TABLE logs (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT,
+  action VARCHAR(50),
+  details TEXT,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id)
+);
+
+
+
+🔎 Örnek Kodlar
+sign.php
+<?php
+session_start();
+require 'db.php';
+$user = $_SESSION['user'];
+
+$file = $_FILES['document']['tmp_name'];
+$filename = basename($_FILES['document']['name']);
+$data = file_get_contents($file);
+
+$privateKey = openssl_pkey_get_private(file_get_contents("private/server.key"));
+$hash = hash_file('sha256', $file);
+
+openssl_sign($data, $signature, $privateKey, OPENSSL_ALGO_SHA256);
+$encryptedSig = openssl_encrypt($signature, "AES-256-CBC", "Sayriks123", 0, "1234567890123456");
+
+$dir = "logs/$user";
+if (!is_dir($dir)) mkdir($dir, 0777, true);
+
+file_put_contents("$dir/$filename.sig.enc", $encryptedSig);
+file_put_contents("$dir/$filename.log", "Dosya: $filename\nTarih: ".date("Y-m-d H:i:s")."\nHash: $hash\n");
+
+$sql = "INSERT INTO documents (user_id, filename, hash, signed_at, archive_path) VALUES ((SELECT id FROM users WHERE username=?),?,?,NOW(),?)";
+$stmt = $pdo->prepare($sql);
+$stmt->execute([$user, $filename, $hash, "$dir/$filename.sig.enc"]);
+
+echo "İmzalama başarılı ✔";
+?>
+
+
+verify.php
+<?php
+session_start();
+$user = $_SESSION['user'];
+
+$file = $_FILES['document']['tmp_name'];
+$filename = basename($_FILES['document']['name']);
+$data = file_get_contents($file);
+
+$cert = file_get_contents("certs/server.crt");
+$publicKey = openssl_pkey_get_public($cert);
+
+$encryptedSig = file_get_contents("logs/$user/$filename.sig.enc");
+$signature = openssl_decrypt($encryptedSig, "AES-256-CBC", "Sayriks123", 0, "1234567890123456");
+
+$ok = openssl_verify($data, $signature, $publicKey, OPENSSL_ALGO_SHA256);
+
+if ($ok == 1) echo "İmza geçerli ✔";
+elseif ($ok == 0) echo "İmza geçersiz ✘";
+else echo "Doğrulama hatası!";
+?>
+
+
+
+📖 README.md (Kullanım Kılavuzu)
+# SAYRİKS E‑İmza Portalı
+
+## 🚀 Kurulum
+1. WampServer `www/projeler/sayrikseimza` dizinine dosyaları kopyalayın.
+2. `database.sql` dosyasını MySQL üzerinde çalıştırın.
+3. `config.json` içinde ayarları yapın.
+4. Apache üzerinde `sayrikseimza.local` için sanal host tanımlayın.
+   - 8080 → sertifikasız
+   - 443 → SSL sertifikalı
+
+## 🔑 Kullanıcı Sistemi
+- Kullanıcılar kayıt olur, giriş yapar.
+- Her kullanıcıya özel klasör `logs/username/` altında tutulur.
+- Admin paneli ile kullanıcı ve sertifika yönetimi yapılır.
+
+## 🖊️ İmzalama
+- Dosya yüklenir → özel anahtar ile imzalanır.
+- İmza AES‑256 ile şifrelenir.
+- Log dosyası oluşturulur (tarih, hash).
+
+## ✔ Doğrulama
+- Dosya yüklenir → imza çözülür.
+- Sertifika ile doğrulama yapılır.
+
+## 📦 Yedekleme/Geri Alma
+- Admin panelinden veritabanı ve dosya yedekleme yapılır.
+- `.sql` ve `.zip` dosyaları geri yüklenebilir.
+
+## 📊 Raporlama
+- Kullanıcı bazlı imza sayısı
+- Günlük/aylık analizler
+
+
+
+📋 TODO.md (Yapılacaklar)
+# TODO
+
+- [ ] Kullanıcı giriş/çıkış sistemi tamamla
+- [ ] Admin panelinde sertifika üretimi ekle
+- [ ] Yedekleme/geri alma modülü geliştir
+- [ ] Raporlama ekranı oluştur
+- [ ] SSL sertifikalarını local hostlara bağla
+- [ ] Çoklu sertifika desteği (şirket/şahıs)
+- [ ] UI geliştirmeleri (Bootstrap/modern CSS)
+
+
+
+✅ Bu yapı ile:
+- Web + Server + Veritabanı entegre çalışır.
